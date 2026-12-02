@@ -226,3 +226,110 @@
 </script>
 </body>
 </html>
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.expand();
+  const params = new URLSearchParams(window.location.search);
+  let spins = parseInt(params.get('s') || '0');
+  const curr = params.get('c') || 'ليرة';
+  const rawPrizes = (params.get('p') || '0,100,200,300,400,500,750,1000').split(',');
+  const rawWeights = (params.get('w') || '35,25,15,10,7,4,3,1').split(',').map(Number);
+
+  const colors = ['#1e1344', '#0f4c81', '#3b185f', '#145374', '#2a0944', '#00334e', '#4c1d95', '#0c2461'];
+  const segments = rawPrizes.map((val, i) => ({
+    val: parseFloat(val) || 0,
+    label: (parseFloat(val) || 0) === 0 ? 'حظ أوفر 😅' : val + ' ' + curr,
+    weight: rawWeights[i] !== undefined ? rawWeights[i] : 10,
+    color: colors[i % colors.length]
+  }));
+
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const cx = 200, cy = 200, r = 195;
+  let currentAngle = 0, isSpinning = false;
+
+  function updateUI() {
+    document.getElementById('spinsCount').innerText = spins;
+    const btnR = document.getElementById('btnReal');
+    if (spins <= 0) {
+      btnR.disabled = true;
+      btnR.innerText = '🔒 ادعُ أصدقاءك للحصول على لفات';
+    } else {
+      btnR.disabled = false;
+      btnR.innerText = '🎡 ابدأ الدوران (' + spins + ' متاحة)';
+    }
+  }
+  function drawWheel() {
+    const arc = (2 * Math.PI) / segments.length;
+    ctx.clearRect(0, 0, 400, 400);
+    segments.forEach((seg, i) => {
+      const angle = currentAngle + i * arc;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, angle, angle + arc);
+      ctx.fillStyle = seg.color;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#ffd700';
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle + arc / 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = seg.val === 0 ? '#ff7675' : '#ffffff';
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText(seg.label, r - 18, 6);
+      ctx.restore();
+    });
+  }
+
+  function pickWinner() {
+    const totalW = segments.reduce((a, b) => a + Math.max(0, b.weight), 0);
+    if (totalW <= 0) return Math.floor(Math.random() * segments.length);
+    let rnd = Math.random() * totalW;
+    for (let i = 0; i < segments.length; i++) {
+      rnd -= Math.max(0, segments[i].weight);
+      if (rnd <= 0) return i;
+    }
+    return 0;
+  }
+
+  function startSpin(isDemo) {
+    if (isSpinning || (!isDemo && spins <= 0)) return;
+    isSpinning = true;
+    document.getElementById('btnReal').disabled = true;
+    document.getElementById('btnDemo').disabled = true;
+    const winIdx = pickWinner();
+    const arc = (2 * Math.PI) / segments.length;
+    const targetSectorCenter = winIdx * arc + arc / 2;
+    let targetAngle = (1.5 * Math.PI) - targetSectorCenter;
+    while (targetAngle < currentAngle + 6 * 2 * Math.PI) targetAngle += 2 * Math.PI;
+    const startAngle = currentAngle, duration = 4500, startTime = performance.now();
+    function animate(now) {
+      const progress = Math.min((now - startTime) / duration, 1);
+      currentAngle = startAngle + (targetAngle - startAngle) * (1 - Math.pow(1 - progress, 4));
+      drawWheel();
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        isSpinning = false;
+        document.getElementById('btnDemo').disabled = false;
+        const won = segments[winIdx];
+        if (!isDemo) {
+          spins -= 1; updateUI();
+          tg.sendData(JSON.stringify({ act: 'wheel_win', idx: winIdx, val: won.val }));
+        } else {
+          updateUI();
+          document.getElementById('resTitle').innerText = '🧪 نتيجة اللفة التجريبية';
+          document.getElementById('resText').innerText = won.val === 0 ? 'حظ أوفر في المرة القادمة!' : 'ربحت تجريبياً: ' + won.label;
+          document.getElementById('resModal').style.display = 'flex';
+        }
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+  function closeModal() { document.getElementById('resModal').style.display = 'none'; }
+  updateUI(); drawWheel();
+</script>
+</body>
+</html>
