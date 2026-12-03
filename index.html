@@ -4,7 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>شيرو - عجلة الحظ</title>
-<script src="https://telegram.org"></script>
+<script>
+  (function(){
+    var s = document.createElement('script');
+    s.src = 'https:' + '//' + 'telegram.org/js/telegram-web-app.js';
+    document.head.appendChild(s);
+  })();
+</script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
   body {
@@ -39,25 +45,22 @@
     font-weight: 900; font-size: 18px; color: #1a0f00; text-shadow: 0 1px 0 rgba(255,255,255,0.6);
   }
   .status-pill {
-    background: rgba(15, 12, 40, 0.85); backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 215, 0, 0.45);
+    background: rgba(15, 12, 40, 0.85); border: 1px solid rgba(255, 215, 0, 0.45);
     padding: 10px 22px; border-radius: 30px; font-size: 15px; text-align: center;
     width: 100%; max-width: 340px; margin: 8px 0;
   }
   .status-pill span { color: #ffd700; font-weight: bold; font-size: 18px; }
   .card {
-    background: rgba(15, 12, 40, 0.88); backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(15, 12, 40, 0.88); border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: 18px; padding: 16px; width: 100%; max-width: 340px; text-align: center;
   }
   .btn {
     width: 100%; padding: 14px; border: none; border-radius: 14px; font-size: 17px;
-    font-weight: bold; cursor: pointer; margin-bottom: 10px; transition: 0.2s;
+    font-weight: bold; cursor: pointer; margin-bottom: 10px;
   }
-  .btn:active { transform: scale(0.97); }
-  .btn-spin { background: linear-gradient(135deg, #ffd700 0%, #ff9900 100%); color: #1a0f00; box-shadow: 0 4px 18px rgba(255, 190, 0, 0.45); }
-  .btn-spin:disabled { background: rgba(60, 60, 80, 0.7); color: #999; box-shadow: none; cursor: not-allowed; }
-  .btn-demo { background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%); color: #ffffff; box-shadow: 0 4px 15px rgba(0, 114, 255, 0.35); }
+  .btn-spin { background: linear-gradient(135deg, #ffd700 0%, #ff9900 100%); color: #1a0f00; }
+  .btn-spin:disabled { background: rgba(60, 60, 80, 0.7); color: #999; cursor: not-allowed; }
+  .btn-demo { background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%); color: #ffffff; }
   .note { font-size: 12px; color: #ccc; line-height: 1.5; margin-top: 4px; }
   .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82); align-items: center; justify-content: center; z-index: 99; padding: 20px; }
   .modal-box { background: #181340; border: 2px solid #ffd700; border-radius: 20px; padding: 24px; text-align: center; max-width: 310px; width: 100%; }
@@ -86,30 +89,32 @@
     </div>
   </div>
 <script>
-  const tg = window.Telegram.WebApp;
-  tg.expand();
-  const params = new URLSearchParams(window.location.search);
-  let spins = parseInt(params.get('s') || '0');
-  const curr = params.get('c') || 'ليرة';
-  const rawPrizes = (params.get('p') || '0,100,200,300,400,500,750,1000').split(',');
-  const rawWeights = (params.get('w') || '35,25,15,10,7,4,3,1').split(',').map(Number);
+  try { if (window.Telegram && window.Telegram.WebApp) { window.Telegram.WebApp.expand(); } } catch(e) {}
+  var params = new URLSearchParams(window.location.search);
+  var spins = parseInt(params.get('s') || '0');
+  var curr = params.get('c') || 'ليرة';
+  var rawPrizes = (params.get('p') || '0,100,200,300,400,500,750,1000').split(',');
+  var rawWeights = (params.get('w') || '35,25,15,10,7,4,3,1').split(',').map(Number);
 
-  const colors = ['#1e1344', '#0f4c81', '#3b185f', '#145374', '#2a0944', '#00334e', '#4c1d95', '#0c2461'];
-  const segments = rawPrizes.map((val, i) => ({
-    val: parseFloat(val) || 0,
-    label: (parseFloat(val) || 0) === 0 ? 'حظ أوفر 😅' : val + ' ' + curr,
-    weight: rawWeights[i] !== undefined ? rawWeights[i] : 10,
-    color: colors[i % colors.length]
-  }));
+  var colors = ['#1e1344', '#0f4c81', '#3b185f', '#145374', '#2a0944', '#00334e', '#4c1d95', '#0c2461'];
+  var segments = rawPrizes.map(function(val, i) {
+    var v = parseFloat(val) || 0;
+    return {
+      val: v,
+      label: v === 0 ? 'حظ أوفر 😅' : val + ' ' + curr,
+      weight: rawWeights[i] !== undefined ? rawWeights[i] : 10,
+      color: colors[i % colors.length]
+    };
+  });
 
-  const canvas = document.getElementById('wheel');
-  const ctx = canvas.getContext('2d');
-  const cx = 200, cy = 200, r = 195;
-  let currentAngle = 0, isSpinning = false;
+  var canvas = document.getElementById('wheel');
+  var ctx = canvas.getContext('2d');
+  var cx = 200, cy = 200, r = 195;
+  var currentAngle = 0, isSpinning = false;
 
   function updateUI() {
     document.getElementById('spinsCount').innerText = spins;
-    const btnR = document.getElementById('btnReal');
+    var btnR = document.getElementById('btnReal');
     if (spins <= 0) {
       btnR.disabled = true;
       btnR.innerText = '🔒 ادعُ أصدقاءك للحصول على لفات';
@@ -120,10 +125,11 @@
   }
 
   function drawWheel() {
-    const arc = (2 * Math.PI) / segments.length;
+    var arc = (2 * Math.PI) / segments.length;
     ctx.clearRect(0, 0, 400, 400);
-    segments.forEach((seg, i) => {
-      const angle = currentAngle + i * arc;
+    for (var i = 0; i < segments.length; i++) {
+      var seg = segments[i];
+      var angle = currentAngle + i * arc;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, r, angle, angle + arc);
@@ -140,16 +146,17 @@
       ctx.font = 'bold 17px sans-serif';
       ctx.fillText(seg.label, r - 18, 6);
       ctx.restore();
-    });
+    }
   }
 
   function pickWinner() {
-    const totalW = segments.reduce((a, b) => a + Math.max(0, b.weight), 0);
+    var totalW = 0;
+    for (var i = 0; i < segments.length; i++) totalW += Math.max(0, segments[i].weight);
     if (totalW <= 0) return Math.floor(Math.random() * segments.length);
-    let rnd = Math.random() * totalW;
-    for (let i = 0; i < segments.length; i++) {
-      rnd -= Math.max(0, segments[i].weight);
-      if (rnd <= 0) return i;
+    var rnd = Math.random() * totalW;
+    for (var j = 0; j < segments.length; j++) {
+      rnd -= Math.max(0, segments[j].weight);
+      if (rnd <= 0) return j;
     }
     return 0;
   }
@@ -159,14 +166,14 @@
     isSpinning = true;
     document.getElementById('btnReal').disabled = true;
     document.getElementById('btnDemo').disabled = true;
-    const winIdx = pickWinner();
-    const arc = (2 * Math.PI) / segments.length;
-    const targetSectorCenter = winIdx * arc + arc / 2;
-    let targetAngle = (1.5 * Math.PI) - targetSectorCenter;
+    var winIdx = pickWinner();
+    var arc = (2 * Math.PI) / segments.length;
+    var targetSectorCenter = winIdx * arc + arc / 2;
+    var targetAngle = (1.5 * Math.PI) - targetSectorCenter;
     while (targetAngle < currentAngle + 6 * 2 * Math.PI) targetAngle += 2 * Math.PI;
-    const startAngle = currentAngle, duration = 4500, startTime = performance.now();
+    var startAngle = currentAngle, duration = 4500, startTime = performance.now();
     function animate(now) {
-      const progress = Math.min((now - startTime) / duration, 1);
+      var progress = Math.min((now - startTime) / duration, 1);
       currentAngle = startAngle + (targetAngle - startAngle) * (1 - Math.pow(1 - progress, 4));
       drawWheel();
       if (progress < 1) {
@@ -174,10 +181,14 @@
       } else {
         isSpinning = false;
         document.getElementById('btnDemo').disabled = false;
-        const won = segments[winIdx];
+        var won = segments[winIdx];
         if (!isDemo) {
           spins -= 1; updateUI();
-          tg.sendData(JSON.stringify({ act: 'wheel_win', idx: winIdx, val: won.val }));
+          try {
+            if (window.Telegram && window.Telegram.WebApp) {
+              window.Telegram.WebApp.sendData(JSON.stringify({ act: 'wheel_win', idx: winIdx, val: won.val }));
+            }
+          } catch(e) {}
         } else {
           updateUI();
           document.getElementById('resTitle').innerText = '🧪 نتيجة اللفة التجريبية';
