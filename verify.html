@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>التحقق الأمني</title>
     <script src="https://telegram.org"></script>
-    <script src="https://cloudflare.com" async defer></script>
     <style>
         body {
             font-family: system-ui, -apple-system, sans-serif;
@@ -15,40 +14,36 @@
         }
         .card {
             background: white; padding: 30px 20px; border-radius: 20px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.06); width: 88%; max-width: 350px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.06); width: 88%; max-width: 340px;
         }
         h2 { color: #1e293b; margin: 0 0 8px; font-size: 20px; }
-        p { color: #64748b; font-size: 14px; margin: 0 0 20px; }
-        .cf-box { display: flex; justify-content: center; margin: 15px 0; min-height: 65px; }
+        p { color: #64748b; font-size: 14px; margin: 0 0 22px; }
         .btn {
-            background: #0284c7; color: white; border: none; padding: 14px;
+            background: #0284c7; color: white; border: none; padding: 15px;
             width: 100%; border-radius: 12px; font-size: 16px; font-weight: bold;
-            cursor: pointer; display: none; margin-top: 10px;
+            cursor: pointer; display: block;
         }
+        .btn:active { opacity: 0.8; }
         .error {
             background: #fee2e2; color: #b91c1c; padding: 14px;
             border-radius: 12px; font-size: 14px; font-weight: bold; display: none;
         }
         .ok {
-            background: #dcfce7; color: #15803d; padding: 12px;
+            background: #dcfce7; color: #15803d; padding: 14px;
             border-radius: 12px; font-size: 14px; font-weight: bold; display: none;
         }
     </style>
 </head>
 <body>
     <div class="card">
-        <div style="font-size: 38px; margin-bottom: 10px;">🛡️</div>
-        <h2 id="title">التحقق أنك إنسان</h2>
-        <p id="desc">يرجى إكمال التحقق أدناه لتأكيد جهازك وحسابك.</p>
+        <div style="font-size: 42px; margin-bottom: 10px;">🛡️</div>
+        <h2>التحقق أنك إنسان</h2>
+        <p id="desc">اضغط على الزر بالأسفل لفحص الجهاز والدخول فوراً.</p>
         
-        <div class="cf-box" id="cfContainer">
-            <div class="cf-turnstile" data-sitekey="0x4AAAAAAGlZftgV1KTuEFsx" data-callback="completeVerify"></div>
-        </div>
+        <button id="vBtn" class="btn" onclick="verifyNow()">✅ اضغط هنا لتأكيد الدخول</button>
 
-        <button id="fallbackBtn" class="btn" onclick="completeVerify()">🛡️ اضغط هنا لتأكيد أنك إنسان</button>
-
-        <div id="okBox" class="ok">✅ تم التحقق بنجاح! جاري الرجوع للبوت...</div>
-        <div id="errorBox" class="error">🚫 عذراً! لا يمكنك الدخول للبوت من نفس الجهاز أكثر من مرة.</div>
+        <div id="okBox" class="ok">✅ تم تأكيد جهازك بنجاح!</div>
+        <div id="errBox" class="error">🚫 عذراً! لا يمكنك الدخول للبوت من نفس الجهاز أكثر من مرة.</div>
     </div>
 
     <script>
@@ -56,50 +51,35 @@
         tg.ready();
         tg.expand();
 
-        // إظهار الزر البديل تلقائياً إذا تأخر Cloudflare أكثر من 4 ثوانٍ بسبب بطء الإنترنت
-        setTimeout(() => {
-            if (document.getElementById('okBox').style.display !== 'block' && 
-                document.getElementById('errorBox').style.display !== 'block') {
-                document.getElementById('fallbackBtn').style.display = 'block';
+        function getFP() {
+            const s = navigator.userAgent + screen.width + screen.height + (navigator.hardwareConcurrency || 0);
+            let h = 0;
+            for (let i = 0; i < s.length; i++) {
+                h = ((h << 5) - h) + s.charCodeAt(i);
+                h |= 0;
             }
-        }, 4000);
-
-        function getHardwareFP() {
-            const raw = [
-                navigator.userAgent,
-                screen.width + "x" + screen.height,
-                navigator.hardwareConcurrency || "0",
-                Intl.DateTimeFormat().resolvedOptions().timeZone
-            ].join("|");
-            let hash = 0;
-            for (let i = 0; i < raw.length; i++) {
-                hash = ((hash << 5) - hash) + raw.charCodeAt(i);
-                hash |= 0;
-            }
-            return "HW_" + Math.abs(hash);
+            return "DEV_" + Math.abs(h);
         }
 
-        function completeVerify() {
-            const currentUid = tg.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : "unknown";
-            const savedUid = localStorage.getItem("shero_bound_uid");
+        function verifyNow() {
+            const uid = (tg.initDataUnsafe && tg.initDataUnsafe.user) ? String(tg.initDataUnsafe.user.id) : "";
+            const saved = localStorage.getItem("shero_uid");
 
-            document.getElementById('cfContainer').style.display = 'none';
-            document.getElementById('fallbackBtn').style.display = 'none';
+            document.getElementById('vBtn').style.display = 'none';
+            document.getElementById('desc').style.display = 'none';
 
-            if (savedUid && savedUid !== currentUid) {
-                document.getElementById('desc').style.display = 'none';
-                document.getElementById('errorBox').style.display = 'block';
+            if (saved && uid && saved !== uid) {
+                document.getElementById('errBox').style.display = 'block';
                 return;
             }
 
-            localStorage.setItem("shero_bound_uid", currentUid);
+            if (uid) localStorage.setItem("shero_uid", uid);
             document.getElementById('okBox').style.display = 'block';
 
-            const devId = getHardwareFP();
             setTimeout(() => {
-                tg.sendData("verify_dev:" + devId);
+                tg.sendData("verify_dev:" + getFP());
                 tg.close();
-            }, 600);
+            }, 400);
         }
     </script>
 </body>
