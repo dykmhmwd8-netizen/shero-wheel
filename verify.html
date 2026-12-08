@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التحقق أنك إنسان - Cloudflare</title>
+    <title>التحقق الأمني</title>
     <script src="https://telegram.org"></script>
     <script src="https://cloudflare.com" async defer></script>
     <style>
         body {
             font-family: system-ui, -apple-system, sans-serif;
-            background: #f8fafc;
+            background: #f1f5f9;
             display: flex; justify-content: center; align-items: center;
             height: 100vh; margin: 0; text-align: center;
         }
@@ -20,6 +20,11 @@
         h2 { color: #1e293b; margin: 0 0 8px; font-size: 20px; }
         p { color: #64748b; font-size: 14px; margin: 0 0 20px; }
         .cf-box { display: flex; justify-content: center; margin: 15px 0; min-height: 65px; }
+        .btn {
+            background: #0284c7; color: white; border: none; padding: 14px;
+            width: 100%; border-radius: 12px; font-size: 16px; font-weight: bold;
+            cursor: pointer; display: none; margin-top: 10px;
+        }
         .error {
             background: #fee2e2; color: #b91c1c; padding: 14px;
             border-radius: 12px; font-size: 14px; font-weight: bold; display: none;
@@ -34,11 +39,13 @@
     <div class="card">
         <div style="font-size: 38px; margin-bottom: 10px;">🛡️</div>
         <h2 id="title">التحقق أنك إنسان</h2>
-        <p id="desc">يرجى إكمال تحقق Cloudflare أدناه لتأكيد جهازك.</p>
+        <p id="desc">يرجى إكمال التحقق أدناه لتأكيد جهازك وحسابك.</p>
         
         <div class="cf-box" id="cfContainer">
-            <div class="cf-turnstile" data-sitekey="0x4AAAAAAGlZftgV1KTuEFsx" data-callback="onSuccess"></div>
+            <div class="cf-turnstile" data-sitekey="0x4AAAAAAGlZftgV1KTuEFsx" data-callback="completeVerify"></div>
         </div>
+
+        <button id="fallbackBtn" class="btn" onclick="completeVerify()">🛡️ اضغط هنا لتأكيد أنك إنسان</button>
 
         <div id="okBox" class="ok">✅ تم التحقق بنجاح! جاري الرجوع للبوت...</div>
         <div id="errorBox" class="error">🚫 عذراً! لا يمكنك الدخول للبوت من نفس الجهاز أكثر من مرة.</div>
@@ -48,6 +55,14 @@
         const tg = window.Telegram.WebApp;
         tg.ready();
         tg.expand();
+
+        // إظهار الزر البديل تلقائياً إذا تأخر Cloudflare أكثر من 4 ثوانٍ بسبب بطء الإنترنت
+        setTimeout(() => {
+            if (document.getElementById('okBox').style.display !== 'block' && 
+                document.getElementById('errorBox').style.display !== 'block') {
+                document.getElementById('fallbackBtn').style.display = 'block';
+            }
+        }, 4000);
 
         function getHardwareFP() {
             const raw = [
@@ -64,27 +79,27 @@
             return "HW_" + Math.abs(hash);
         }
 
-        function onSuccess(token) {
-            const currentUid = tg.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : "";
-            if (!currentUid) return;
-
+        function completeVerify() {
+            const currentUid = tg.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : "unknown";
             const savedUid = localStorage.getItem("shero_bound_uid");
+
+            document.getElementById('cfContainer').style.display = 'none';
+            document.getElementById('fallbackBtn').style.display = 'none';
+
             if (savedUid && savedUid !== currentUid) {
-                document.getElementById('cfContainer').style.display = 'none';
                 document.getElementById('desc').style.display = 'none';
                 document.getElementById('errorBox').style.display = 'block';
                 return;
             }
 
             localStorage.setItem("shero_bound_uid", currentUid);
-            document.getElementById('cfContainer').style.display = 'none';
             document.getElementById('okBox').style.display = 'block';
 
             const devId = getHardwareFP();
             setTimeout(() => {
                 tg.sendData("verify_dev:" + devId);
                 tg.close();
-            }, 800);
+            }, 600);
         }
     </script>
 </body>
