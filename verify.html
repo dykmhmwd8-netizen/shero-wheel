@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>التحقق الأمني</title>
-    <script src="https://telegram.org"></script>
     <style>
         body {
             font-family: system-ui, -apple-system, sans-serif;
@@ -23,7 +22,6 @@
             width: 100%; border-radius: 12px; font-size: 16px; font-weight: bold;
             cursor: pointer; display: block;
         }
-        .btn:active { opacity: 0.8; }
         .error {
             background: #fee2e2; color: #b91c1c; padding: 14px;
             border-radius: 12px; font-size: 14px; font-weight: bold; display: none;
@@ -40,47 +38,52 @@
         <h2>التحقق أنك إنسان</h2>
         <p id="desc">اضغط على الزر بالأسفل لفحص الجهاز والدخول فوراً.</p>
         
-        <button id="vBtn" class="btn" onclick="verifyNow()">✅ اضغط هنا لتأكيد الدخول</button>
+        <button id="vBtn" class="btn">✅ اضغط هنا لتأكيد الدخول</button>
 
         <div id="okBox" class="ok">✅ تم تأكيد جهازك بنجاح!</div>
         <div id="errBox" class="error">🚫 عذراً! لا يمكنك الدخول للبوت من نفس الجهاز أكثر من مرة.</div>
     </div>
 
+    <script src="https://telegram.org"></script>
     <script>
-        const tg = window.Telegram.WebApp;
-        tg.ready();
-        tg.expand();
-
         function getFP() {
-            const s = navigator.userAgent + screen.width + screen.height + (navigator.hardwareConcurrency || 0);
-            let h = 0;
-            for (let i = 0; i < s.length; i++) {
+            var s = navigator.userAgent + screen.width + screen.height + (navigator.hardwareConcurrency || 0);
+            var h = 0;
+            for (var i = 0; i < s.length; i++) {
                 h = ((h << 5) - h) + s.charCodeAt(i);
                 h |= 0;
             }
             return "DEV_" + Math.abs(h);
         }
 
-        function verifyNow() {
-            const uid = (tg.initDataUnsafe && tg.initDataUnsafe.user) ? String(tg.initDataUnsafe.user.id) : "";
-            const saved = localStorage.getItem("shero_uid");
+        document.getElementById("vBtn").addEventListener("click", function() {
+            var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+            var uid = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? String(tg.initDataUnsafe.user.id) : "";
+            var saved = "";
+            try { saved = localStorage.getItem("shero_uid") || ""; } catch(e) {}
 
-            document.getElementById('vBtn').style.display = 'none';
-            document.getElementById('desc').style.display = 'none';
+            document.getElementById("vBtn").style.display = "none";
+            document.getElementById("desc").style.display = "none";
 
             if (saved && uid && saved !== uid) {
-                document.getElementById('errBox').style.display = 'block';
+                document.getElementById("errBox").style.display = "block";
                 return;
             }
 
-            if (uid) localStorage.setItem("shero_uid", uid);
-            document.getElementById('okBox').style.display = 'block';
+            if (uid) {
+                try { localStorage.setItem("shero_uid", uid); } catch(e) {}
+            }
+            document.getElementById("okBox").style.display = "block";
 
-            setTimeout(() => {
-                tg.sendData("verify_dev:" + getFP());
-                tg.close();
-            }, 400);
-        }
+            setTimeout(function() {
+                if (tg && tg.sendData) {
+                    tg.sendData("verify_dev:" + getFP());
+                    tg.close();
+                } else {
+                    alert("يرجى تحديث تطبيق تيليجرام أو التأكد من الاتصال!");
+                }
+            }, 300);
+        });
     </script>
 </body>
 </html>
