@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>التحقق الأمني</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 100%);
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; margin: 0; text-align: center;
+        }
+        .card {
+            background: white; padding: 30px 25px; border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08); width: 85%; max-width: 340px;
+        }
+        .icon {
+            width: 65px; height: 65px; background: #e0f2fe; color: #0284c7;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 20px; font-size: 32px; border: 2px solid #bae6fd;
+        }
+        h2 { color: #1e293b; margin: 0 0 10px; font-size: 20px; }
+        p { color: #64748b; font-size: 14px; margin: 0 0 25px; }
+        .btn {
+            background: #0284c7; color: white; border: none; padding: 14px;
+            width: 100%; border-radius: 12px; font-size: 16px; font-weight: bold;
+            cursor: pointer; transition: 0.3s;
+        }
+        .status {
+            background: #f1f5f9; color: #475569; padding: 12px;
+            border-radius: 12px; font-size: 14px; display: none; margin-top: 10px;
+        }
+        .error {
+            background: #fee2e2; color: #b91c1c; padding: 14px;
+            border-radius: 12px; font-size: 14px; font-weight: bold; display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="icon" id="ic">🛡️</div>
+        <h2 id="title">التحقق أنك إنسان</h2>
+        <p id="desc">أكمل التحقق السريع أدناه لفحص الجهاز وتأكيد حسابك.</p>
+        <button id="verifyBtn" class="btn" onclick="startCheck()">🛡️ اضغط هنا لتأكيد أنك إنسان</button>
+        <div id="statusBox" class="status">جاري فحص بصمة الجهاز...</div>
+        <div id="errorBox" class="error">🚫 عذراً! لا يمكنك الدخول للبوت من نفس الجهاز أكثر من مرة.</div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        // توليد بصمة ثابتة من مواصفات الهاتف والشاشة والمعالج
+        function getHardwareFP() {
+            const raw = [
+                navigator.userAgent,
+                screen.width + "x" + screen.height + "x" + screen.colorDepth,
+                navigator.hardwareConcurrency || "0",
+                navigator.deviceMemory || "0",
+                Intl.DateTimeFormat().resolvedOptions().timeZone
+            ].join("|");
+            let hash = 0;
+            for (let i = 0; i < raw.length; i++) {
+                hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+                hash |= 0;
+            }
+            return "HW_" + Math.abs(hash);
+        }
+
+        async function startCheck() {
+            const currentUid = tg.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : "";
+            if (!currentUid) {
+                alert("يرجى فتح الصفحة من داخل تطبيق تيليجرام حصراً!");
+                return;
+            }
+
+            document.getElementById('verifyBtn').style.display = 'none';
+            document.getElementById('statusBox').style.display = 'block';
+
+            // 1. فحص التخزين المحلي على الهاتف
+            const savedUid = localStorage.getItem("shero_bound_uid");
+            if (savedUid && savedUid !== currentUid) {
+                showBlock();
+                return;
+            }
+
+            // 2. جلب عنوان الـ IP لربطه ببصمة العتاد
+            let userIp = "noip";
+            try {
+                const res = await fetch("https://ipify.org");
+                const data = await res.json();
+                userIp = data.ip || "noip";
+            } catch (e) {}
+
+            const devId = getHardwareFP() + "_" + userIp.replace(/\./g, "_");
+            localStorage.setItem("shero_bound_uid", currentUid);
+
+            setTimeout(() => {
+                tg.sendData("verify_dev:" + devId);
+                tg.close();
+            }, 1000);
+        }
+
+        function showBlock() {
+            document.getElementById('statusBox').style.display = 'none';
+            document.getElementById('ic').innerText = "🚫";
+            document.getElementById('ic').style.background = "#fee2e2";
+            document.getElementById('title').innerText = "تم رفض الدخول";
+            document.getElementById('desc').style.display = "none";
+            document.getElementById('errorBox').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
