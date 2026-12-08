@@ -40,13 +40,14 @@
         
         <button id="vBtn" class="btn">✅ اضغط هنا لتأكيد الدخول</button>
 
-        <div id="okBox" class="ok">✅ تم تأكيد جهازك بنجاح! أرسل /start الآن</div>
+        <div id="okBox" class="ok">✅ تم تأكيد جهازك بنجاح!</div>
         <div id="errBox" class="error">🚫 عذراً! لا يمكنك الدخول للبوت من نفس الجهاز أكثر من مرة.</div>
     </div>
 
+    <script src="https://telegram.org" async></script>
     <script>
         function getFP() {
-            var s = navigator.userAgent + screen.width + screen.height + (navigator.hardwareConcurrency || 0);
+            var s = navigator.userAgent + "|" + screen.width + "x" + screen.height + "|" + (navigator.hardwareConcurrency || 0) + "|" + navigator.platform;
             var h = 0;
             for (var i = 0; i < s.length; i++) {
                 h = ((h << 5) - h) + s.charCodeAt(i);
@@ -57,54 +58,62 @@
 
         function getTgUserId() {
             try {
-                var hash = window.location.hash.substring(1);
-                var params = new URLSearchParams(hash);
-                var tgData = params.get("tgWebAppData");
-                if (tgData) {
-                    var dataParams = new URLSearchParams(tgData);
-                    var userStr = dataParams.get("user");
-                    if (userStr) {
-                        var userObj = JSON.parse(userStr);
-                        if (userObj && userObj.id) return String(userObj.id);
-                    }
+                if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
+                    return String(window.Telegram.WebApp.initDataUnsafe.user.id);
                 }
+            } catch(e) {}
+            try {
+                var rawUrl = window.location.href;
+                var match = rawUrl.match(/"id"\s*:\s*(\d+)/) || decodeURIComponent(rawUrl).match(/"id"\s*:\s*(\d+)/);
+                if (match && match[1]) return String(match[1]);
             } catch(e) {}
             return "";
         }
 
+        function sendToBotAndClose(payload) {
+            try {
+                if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.sendData) {
+                    window.Telegram.WebApp.sendData(payload);
+                    window.Telegram.WebApp.close();
+                    return;
+                }
+            } catch(e) {}
+            try {
+                if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) {
+                    window.TelegramWebviewProxy.postEvent("web_app_data_send", JSON.stringify({ data: payload }));
+                    window.TelegramWebviewProxy.postEvent("web_app_close", "{}");
+                }
+            } catch(e) {}
+        }
+
         document.getElementById("vBtn").addEventListener("click", function() {
             var uid = getTgUserId();
-            var saved = "";
-            try { saved = localStorage.getItem("shero_uid") || ""; } catch(e) {}
+            var savedUid = "";
+            var isLocked = "";
+            try {
+                savedUid = localStorage.getItem("shero_first_uid") || "";
+                isLocked = localStorage.getItem("shero_dev_locked") || "";
+            } catch(e) {}
 
             document.getElementById("vBtn").style.display = "none";
             document.getElementById("desc").style.display = "none";
 
-            if (saved && uid && saved !== uid) {
+            // إذا كان الجهاز مقفولاً مسبقاً لأي حساب آخر -> رفض فوري
+            if (isLocked === "1" && (!uid || savedUid !== uid)) {
                 document.getElementById("errBox").style.display = "block";
                 return;
             }
 
-            if (uid) {
-                try { localStorage.setItem("shero_uid", uid); } catch(e) {}
-            }
-            document.getElementById("okBox").style.display = "block";
-
-            // إرسال التأكيد للبوت وإغلاق النافذة
-            var payload = "verify_dev:" + getFP();
             try {
-                if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) {
-                    window.TelegramWebviewProxy.postEvent("web_app_data_send", JSON.stringify({ data: payload }));
-                }
+                localStorage.setItem("shero_dev_locked", "1");
+                if (uid) localStorage.setItem("shero_first_uid", uid);
             } catch(e) {}
 
+            document.getElementById("okBox").style.display = "block";
+
             setTimeout(function() {
-                try {
-                    if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) {
-                        window.TelegramWebviewProxy.postEvent("web_app_close", "{}");
-                    }
-                } catch(e) {}
-            }, 600);
+                sendToBotAndClose("verify_dev:" + getFP());
+            }, 300);
         });
     </script>
 </body>
