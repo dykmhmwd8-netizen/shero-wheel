@@ -44,7 +44,7 @@
         <div id="errBox" class="error">🚫 عذراً! لا يمكنك الدخول للبوت من نفس الجهاز أكثر من مرة.</div>
     </div>
 
-    <script src="https://telegram.org"></script>
+    <script src="https://telegram.org" async></script>
     <script>
         function getFP() {
             var s = navigator.userAgent + screen.width + screen.height + (navigator.hardwareConcurrency || 0);
@@ -56,9 +56,54 @@
             return "DEV_" + Math.abs(h);
         }
 
+        function getTgUserId() {
+            try {
+                if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
+                    return String(window.Telegram.WebApp.initDataUnsafe.user.id);
+                }
+                var hash = window.location.hash.substring(1);
+                var params = new URLSearchParams(hash);
+                var tgData = params.get("tgWebAppData");
+                if (tgData) {
+                    var dataParams = new URLSearchParams(tgData);
+                    var userStr = dataParams.get("user");
+                    if (userStr) {
+                        var userObj = JSON.parse(userStr);
+                        if (userObj && userObj.id) return String(userObj.id);
+                    }
+                }
+            } catch(e) {}
+            return "";
+        }
+
+        function sendToBotAndClose(payload) {
+            try {
+                if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.sendData) {
+                    window.Telegram.WebApp.sendData(payload);
+                    window.Telegram.WebApp.close();
+                    return;
+                }
+            } catch(e) {}
+
+            // إرسال مباشر عبر جسر تيليجرام الداخلي بدون انتظار أي ملف خارجي
+            try {
+                if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) {
+                    window.TelegramWebviewProxy.postEvent("web_app_data_send", JSON.stringify({ data: payload }));
+                    window.TelegramWebviewProxy.postEvent("web_app_close", "{}");
+                    return;
+                }
+            } catch(e) {}
+
+            try {
+                if (window.external && window.external.notify) {
+                    window.external.notify(JSON.stringify({ eventType: "web_app_data_send", eventData: { data: payload } }));
+                    window.external.notify(JSON.stringify({ eventType: "web_app_close", eventData: {} }));
+                }
+            } catch(e) {}
+        }
+
         document.getElementById("vBtn").addEventListener("click", function() {
-            var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-            var uid = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? String(tg.initDataUnsafe.user.id) : "";
+            var uid = getTgUserId();
             var saved = "";
             try { saved = localStorage.getItem("shero_uid") || ""; } catch(e) {}
 
@@ -76,12 +121,7 @@
             document.getElementById("okBox").style.display = "block";
 
             setTimeout(function() {
-                if (tg && tg.sendData) {
-                    tg.sendData("verify_dev:" + getFP());
-                    tg.close();
-                } else {
-                    alert("يرجى تحديث تطبيق تيليجرام أو التأكد من الاتصال!");
-                }
+                sendToBotAndClose("verify_dev:" + getFP());
             }, 300);
         });
     </script>
