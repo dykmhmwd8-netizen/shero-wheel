@@ -22,10 +22,6 @@
             width: 100%; border-radius: 12px; font-size: 16px; font-weight: bold;
             cursor: pointer; display: block;
         }
-        .error {
-            background: #fee2e2; color: #b91c1c; padding: 14px;
-            border-radius: 12px; font-size: 14px; font-weight: bold; display: none;
-        }
         .ok {
             background: #dcfce7; color: #15803d; padding: 14px;
             border-radius: 12px; font-size: 14px; font-weight: bold; display: none;
@@ -37,82 +33,49 @@
         <div style="font-size: 42px; margin-bottom: 10px;">🛡️</div>
         <h2>التحقق أنك إنسان</h2>
         <p id="desc">اضغط على الزر بالأسفل لفحص الجهاز والدخول فوراً.</p>
-        
         <button id="vBtn" class="btn">✅ اضغط هنا لتأكيد الدخول</button>
-
-        <div id="okBox" class="ok">✅ تم تأكيد جهازك بنجاح!</div>
-        <div id="errBox" class="error">🚫 عذراً! لا يمكنك الدخول للبوت من نفس الجهاز أكثر من مرة.</div>
+        <div id="okBox" class="ok">⏳ جاري فحص الجهاز في السيرفر...</div>
     </div>
 
-    <script src="https://telegram.org" async></script>
     <script>
-        function getFP() {
-            var s = navigator.userAgent + "|" + screen.width + "x" + screen.height + "|" + (navigator.hardwareConcurrency || 0) + "|" + navigator.platform;
+        function getStrictDeviceFP() {
+            // نأخذ فقط مواصفات الهاردوير الثابتة للهاتف (لا تتغير بين حسابات تيليجرام أبداً)
+            var canvas = document.createElement('canvas');
+            var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            var gpu = "";
+            if (gl) {
+                var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+                if (dbg) gpu = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+            }
+            var raw = [
+                screen.width + "x" + screen.height,
+                window.devicePixelRatio || 1,
+                navigator.hardwareConcurrency || 0,
+                navigator.deviceMemory || 0,
+                navigator.platform || "",
+                gpu
+            ].join("|");
             var h = 0;
-            for (var i = 0; i < s.length; i++) {
-                h = ((h << 5) - h) + s.charCodeAt(i);
+            for (var i = 0; i < raw.length; i++) {
+                h = ((h << 5) - h) + raw.charCodeAt(i);
                 h |= 0;
             }
-            return "DEV_" + Math.abs(h);
-        }
-
-        function getTgUserId() {
-            try {
-                if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
-                    return String(window.Telegram.WebApp.initDataUnsafe.user.id);
-                }
-            } catch(e) {}
-            try {
-                var rawUrl = window.location.href;
-                var match = rawUrl.match(/"id"\s*:\s*(\d+)/) || decodeURIComponent(rawUrl).match(/"id"\s*:\s*(\d+)/);
-                if (match && match[1]) return String(match[1]);
-            } catch(e) {}
-            return "";
-        }
-
-        function sendToBotAndClose(payload) {
-            try {
-                if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.sendData) {
-                    window.Telegram.WebApp.sendData(payload);
-                    window.Telegram.WebApp.close();
-                    return;
-                }
-            } catch(e) {}
-            try {
-                if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) {
-                    window.TelegramWebviewProxy.postEvent("web_app_data_send", JSON.stringify({ data: payload }));
-                    window.TelegramWebviewProxy.postEvent("web_app_close", "{}");
-                }
-            } catch(e) {}
+            return "HW_" + Math.abs(h);
         }
 
         document.getElementById("vBtn").addEventListener("click", function() {
-            var uid = getTgUserId();
-            var savedUid = "";
-            var isLocked = "";
-            try {
-                savedUid = localStorage.getItem("shero_first_uid") || "";
-                isLocked = localStorage.getItem("shero_dev_locked") || "";
-            } catch(e) {}
-
             document.getElementById("vBtn").style.display = "none";
             document.getElementById("desc").style.display = "none";
-
-            // إذا كان الجهاز مقفولاً مسبقاً لأي حساب آخر -> رفض فوري
-            if (isLocked === "1" && (!uid || savedUid !== uid)) {
-                document.getElementById("errBox").style.display = "block";
-                return;
-            }
-
-            try {
-                localStorage.setItem("shero_dev_locked", "1");
-                if (uid) localStorage.setItem("shero_first_uid", uid);
-            } catch(e) {}
-
             document.getElementById("okBox").style.display = "block";
 
+            var payload = "verify_dev:" + getStrictDeviceFP();
             setTimeout(function() {
-                sendToBotAndClose("verify_dev:" + getFP());
+                try {
+                    if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) {
+                        window.TelegramWebviewProxy.postEvent("web_app_data_send", JSON.stringify({ data: payload }));
+                        window.TelegramWebviewProxy.postEvent("web_app_close", "{}");
+                    }
+                } catch(e) {}
             }, 300);
         });
     </script>
